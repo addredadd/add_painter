@@ -10,7 +10,7 @@ if not exist "%FW%\csc.exe" (
   exit /b 1
 )
 if not exist bin mkdir bin
-"%FW%\csc.exe" /nologo /target:winexe /optimize+ /utf8output ^
+"%FW%\csc.exe" /nologo /target:winexe /optimize+ /unsafe /utf8output ^
   /out:bin\add_painter.exe ^
   /win32manifest:app.manifest ^
   /r:"%FW%\WPF\PresentationFramework.dll" ^
