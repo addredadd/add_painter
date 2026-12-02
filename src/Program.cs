@@ -11,7 +11,7 @@ namespace AddPainter
 {
     public static class Program
     {
-        public const string Version = "1.4.0";
+        public const string Version = "1.4.1";
         public const string ShowEventName = "Local\\add_painter_show";
 
         [STAThread]
@@ -409,7 +409,7 @@ namespace AddPainter
                 {
                     g.SmoothingMode = Drawing.Drawing2D.SmoothingMode.AntiAlias;
                     g.Clear(Drawing.Color.Transparent);
-                    using (var b = new Drawing.SolidBrush(Drawing.Color.FromArgb(255, 0xD9, 0x77, 0x57)))
+                    using (var b = new Drawing.SolidBrush(Drawing.Color.FromArgb(255, 0x2F, 0x48, 0x74)))
                         g.FillEllipse(b, 1, 1, 30, 30);
                     using (var pen = new Drawing.Pen(Drawing.Color.White, 3.6f))
                     {

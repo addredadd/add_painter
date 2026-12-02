@@ -25,7 +25,7 @@ namespace AddPainter
 
         public ColorPicker()
         {
-            Background = new SolidColorBrush(Color.FromArgb(0xF5, 0x26, 0x26, 0x24));
+            Background = new SolidColorBrush(Color.FromArgb(0xF5, 0x1F, 0x1F, 0x1F));
             CornerRadius = new CornerRadius(12);
             Padding = new Thickness(10);
             Effect = new DropShadowEffect { ShadowDepth = 0, BlurRadius = 16, Opacity = 0.5 };

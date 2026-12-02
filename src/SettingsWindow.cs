@@ -36,15 +36,16 @@ namespace AddPainter
     /// <summary>Small dark settings window opened from the tray icon. Has a main page and a page with all the shortcuts.</summary>
     public sealed class SettingsWindow : Window
     {
-        internal static readonly Brush Bg = Frozen(0xFF, 0x1F, 0x1E, 0x1D);
-        internal static readonly Brush Card = Frozen(0xFF, 0x26, 0x26, 0x24);
-        internal static readonly Brush CardHover = Frozen(0xFF, 0x30, 0x30, 0x2E);
-        internal static readonly Brush Edge = Frozen(0xFF, 0x3A, 0x39, 0x35);
-        internal static readonly Brush Accent = Frozen(0xFF, 0xD9, 0x77, 0x57);
-        internal static readonly Brush AccentHover = Frozen(0xFF, 0xE3, 0x8C, 0x6E);
-        internal static readonly Brush Text = Frozen(0xFF, 0xF5, 0xF4, 0xEF);
-        internal static readonly Brush Muted = Frozen(0xFF, 0x9C, 0x99, 0x90);
-        internal static readonly Brush Keycap = Frozen(0xFF, 0x3A, 0x39, 0x35);
+        static readonly Brush UiText = Frozen(0xFF, 0xF8, 0xE8, 0xCE);
+        internal static readonly Brush Bg = Frozen(0xFF, 0x1F, 0x1F, 0x1F);
+        internal static readonly Brush Card = Frozen(0xFF, 0x26, 0x29, 0x2F);
+        internal static readonly Brush CardHover = Frozen(0xFF, 0x2C, 0x34, 0x42);
+        internal static readonly Brush Edge = Frozen(0xFF, 0x34, 0x3C, 0x4A);
+        internal static readonly Brush Accent = Frozen(0xFF, 0x2F, 0x48, 0x74);
+        internal static readonly Brush AccentHover = Frozen(0xFF, 0x3A, 0x57, 0x88);
+        internal static readonly Brush Text = Frozen(0xFF, 0xF8, 0xE8, 0xCE);
+        internal static readonly Brush Muted = Frozen(0xFF, 0xA1, 0x97, 0x88);
+        internal static readonly Brush Keycap = Frozen(0xFF, 0x2C, 0x34, 0x42);
         internal static readonly Brush Good = Frozen(0xFF, 0x34, 0xC7, 0x59);
         internal static readonly Brush Bad = Frozen(0xFF, 0xFF, 0x45, 0x3A);
         const string IconFont = "Segoe Fluent Icons, Segoe MDL2 Assets";
@@ -432,7 +433,7 @@ namespace AddPainter
             g.Children.Add(new Ellipse { Fill = Accent });
             g.Children.Add(new Path
             {
-                Data = Geometry.Parse("M8,22 C12,7 19,28 26,11"), Stroke = Brushes.White, StrokeThickness = 3.4,
+                Data = Geometry.Parse("M8,22 C12,7 19,28 26,11"), Stroke = UiText, StrokeThickness = 3.4,
                 StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
             });
             return g;
@@ -505,7 +506,7 @@ namespace AddPainter
             var b = new Border
             {
                 Background = Accent, CornerRadius = new CornerRadius(11), Padding = new Thickness(22, 10, 22, 10), Cursor = Cursors.Hand,
-                Child = new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White }
+                Child = new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, Foreground = UiText }
             };
             b.MouseEnter += delegate { b.Background = AccentHover; };
             b.MouseLeave += delegate { b.Background = Accent; };
@@ -528,7 +529,7 @@ namespace AddPainter
 
         static Border Toggle()
         {
-            var knob = new Ellipse { Width = 16, Height = 16, Fill = Brushes.White, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(3, 0, 3, 0) };
+            var knob = new Ellipse { Width = 16, Height = 16, Fill = UiText, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(3, 0, 3, 0) };
             return new Border { Width = 40, Height = 22, CornerRadius = new CornerRadius(11), Background = Keycap, Child = knob, VerticalAlignment = VerticalAlignment.Center };
         }
 

@@ -45,10 +45,11 @@ namespace AddPainter
             Color.FromRgb(0xFF, 0x2D, 0x8A)
         };
 
-        static readonly Brush PanelBrush = Frozen(Color.FromArgb(0xF5, 0x26, 0x26, 0x24));
-        static readonly Brush HoverBrush = Frozen(Color.FromArgb(0x1C, 0xFF, 0xFF, 0xF0));
-        static readonly Brush SelectedBrush = Frozen(Color.FromArgb(0xFF, 0xD9, 0x77, 0x57));
-        static readonly Brush SeparatorBrush = Frozen(Color.FromArgb(0x20, 0xFF, 0xFF, 0xF0));
+        static readonly Brush PanelBrush = Frozen(Color.FromArgb(0xF5, 0x1F, 0x1F, 0x1F));
+        static readonly Brush UiText = Frozen(Color.FromRgb(0xF8, 0xE8, 0xCE));
+        static readonly Brush HoverBrush = Frozen(Color.FromRgb(0x2C, 0x34, 0x42));
+        static readonly Brush SelectedBrush = Frozen(Color.FromRgb(0x2F, 0x48, 0x74));
+        static readonly Brush SeparatorBrush = Frozen(Color.FromArgb(0x26, 0xF8, 0xE8, 0xCE));
         static readonly Brush SwatchIdleBorder = Frozen(Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF));
         const string IconFont = "Segoe Fluent Icons, Segoe MDL2 Assets";
 
@@ -577,7 +578,7 @@ namespace AddPainter
         {
             return new TextBlock
             {
-                Text = ch, FontFamily = new FontFamily(IconFont), FontSize = 17, Foreground = Brushes.White,
+                Text = ch, FontFamily = new FontFamily(IconFont), FontSize = 17, Foreground = UiText,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
         }
@@ -586,7 +587,7 @@ namespace AddPainter
         {
             return new Path
             {
-                Data = Geometry.Parse(data), Stroke = Brushes.White, StrokeThickness = 1.8, Width = 20, Height = 20,
+                Data = Geometry.Parse(data), Stroke = UiText, StrokeThickness = 1.8, Width = 20, Height = 20,
                 StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
@@ -605,7 +606,7 @@ namespace AddPainter
             // A brush (ring) pulled along by the cursor (dot) on a string.
             var g = new Grid { Width = 20, Height = 20, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             g.Children.Add(PathIcon("M5,15 L10.9,9.1 M17.5,6.5 A3.5,3.5 0 1 1 10.5,6.5 A3.5,3.5 0 1 1 17.5,6.5"));
-            g.Children.Add(new Ellipse { Width = 5, Height = 5, Fill = Brushes.White, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(2.5, 12.5, 0, 0) });
+            g.Children.Add(new Ellipse { Width = 5, Height = 5, Fill = UiText, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(2.5, 12.5, 0, 0) });
             return g;
         }
 
@@ -664,7 +665,7 @@ namespace AddPainter
         {
             var red = Frozen(Color.FromRgb(0xFF, 0x45, 0x3A));
             var g = new Grid { Width = 20, Height = 20, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            g.Children.Add(new Ellipse { Width = 18, Height = 18, Stroke = Brushes.White, StrokeThickness = 1.6 });
+            g.Children.Add(new Ellipse { Width = 18, Height = 18, Stroke = UiText, StrokeThickness = 1.6 });
             if (recording) g.Children.Add(new Rectangle { Width = 8, Height = 8, RadiusX = 1.5, RadiusY = 1.5, Fill = red });
             else g.Children.Add(new Ellipse { Width = 10, Height = 10, Fill = red });
             return g;
@@ -1954,7 +1955,7 @@ namespace AddPainter
         const int EdgeL = 1, EdgeT = 2, EdgeR = 4, EdgeB = 8, EdgeMove = 15;
         const double RegionMin = 48, RegionSnap = 10;
         static readonly Brush RecordRed = Frozen(Color.FromRgb(0xFF, 0x45, 0x3A));
-        static readonly Brush FrameBrush = Frozen(Color.FromArgb(0x8C, 0xFF, 0xFF, 0xF0));
+        static readonly Brush FrameBrush = Frozen(Color.FromArgb(0x8C, 0xF8, 0xE8, 0xCE));
 
         // Free selection: the "select" key or toolbar button, then drag a rectangle anywhere on the screen.
         bool selectingRegion, regionSelecting;
@@ -2035,12 +2036,12 @@ namespace AddPainter
                 AddGrip(new Border { Width = 22, Height = 22, Background = Brushes.Transparent, Tag = h, Cursor = c });
             }
 
-            regionIcon = new TextBlock { Text = "", FontFamily = new FontFamily(IconFont), FontSize = 12, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
-            regionText = new TextBlock { Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            regionIcon = new TextBlock { Text = "", FontFamily = new FontFamily(IconFont), FontSize = 12, Foreground = UiText, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
+            regionText = new TextBlock { Foreground = UiText, FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             regionReset = new Border
             {
                 Width = 24, Height = 24, CornerRadius = new CornerRadius(7), Background = Brushes.Transparent, Cursor = Cursors.Hand, Margin = new Thickness(6, 0, 0, 0),
-                Child = new TextBlock { Text = "", FontFamily = new FontFamily(IconFont), FontSize = 11, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+                Child = new TextBlock { Text = "", FontFamily = new FontFamily(IconFont), FontSize = 11, Foreground = UiText, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
             };
             regionReset.MouseEnter += delegate { regionReset.Background = HoverBrush; };
             regionReset.MouseLeave += delegate { regionReset.Background = Brushes.Transparent; };
@@ -2228,7 +2229,7 @@ namespace AddPainter
             string size = (int)Math.Round(r.Width * k) + " × " + (int)Math.Round(r.Height * k);
             regionText.Text = rec ? "Запись · " + size : whole ? "Весь экран · " + size : size;
             regionIcon.Text = rec ? "" : "";
-            regionIcon.Foreground = rec ? RecordRed : Brushes.White;
+            regionIcon.Foreground = rec ? RecordRed : UiText;
             regionReset.Visibility = whole || rec ? Visibility.Collapsed : Visibility.Visible;
             regionReset.ToolTip = "Весь экран (" + settings.KeyLabel("region") + ")";
             regionLabel.Cursor = rec ? Cursors.Arrow : Cursors.SizeAll;
@@ -2543,8 +2544,8 @@ namespace AddPainter
         }
         // ------------------------------------------------------------------ history
 
-        static readonly Brush CardBrush = Frozen(Color.FromRgb(0x30, 0x30, 0x2E));
-        static readonly Brush MutedText = Frozen(Color.FromRgb(0xA6, 0xA3, 0x9A));
+        static readonly Brush CardBrush = Frozen(Color.FromRgb(0x2C, 0x34, 0x42));
+        static readonly Brush MutedText = Frozen(Color.FromRgb(0xA1, 0x97, 0x88));
 
         void BuildHistoryPanel()
         {
@@ -2560,7 +2561,7 @@ namespace AddPainter
                 e.Handled = true;
             };
             var stack = new StackPanel();
-            stack.Children.Add(new TextBlock { Text = "История рисунков", Foreground = Brushes.White, FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(4, 0, 0, 2) });
+            stack.Children.Add(new TextBlock { Text = "История рисунков", Foreground = UiText, FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(4, 0, 0, 2) });
             stack.Children.Add(new TextBlock
             {
                 Text = "Рисунок попадает сюда, когда вы закрываете режим рисования. Щёлкните, чтобы вернуть его на экран.",
@@ -2645,7 +2646,7 @@ namespace AddPainter
                 ToolTip = "Удалить из истории",
                 Child = new TextBlock
                 {
-                    Text = "", FontFamily = new FontFamily(IconFont), FontSize = 10, Foreground = Brushes.White,
+                    Text = "", FontFamily = new FontFamily(IconFont), FontSize = 10, Foreground = UiText,
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
                 }
             };
@@ -2857,7 +2858,7 @@ namespace AddPainter
             fill.GradientStops.Add(new GradientStop(Color.FromArgb(0xC0, 0xFF, 0xFF, 0xFF), 0.45));
             fill.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 1));
             g.Children.Add(new Ellipse { Width = 19, Height = 19, Fill = fill });
-            g.Children.Add(new Ellipse { Width = 17, Height = 17, Stroke = Brushes.White, StrokeThickness = 1.3, StrokeDashArray = new DoubleCollection { 1.2, 1.6 } });
+            g.Children.Add(new Ellipse { Width = 17, Height = 17, Stroke = UiText, StrokeThickness = 1.3, StrokeDashArray = new DoubleCollection { 1.2, 1.6 } });
             return g;
         }
 
@@ -2865,7 +2866,7 @@ namespace AddPainter
 
         void BuildToast()
         {
-            toastText = new TextBlock { Foreground = Brushes.White, FontSize = 13, TextWrapping = TextWrapping.Wrap, MaxWidth = 640 };
+            toastText = new TextBlock { Foreground = UiText, FontSize = 13, TextWrapping = TextWrapping.Wrap, MaxWidth = 640 };
             toast = new Border
             {
                 Background = PanelBrush, CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 8, 14, 8),

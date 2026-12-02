@@ -177,8 +177,9 @@ namespace AddPainter
     /// </summary>
     sealed class RecordingBar : Window
     {
-        static readonly Brush PanelBrush = Frozen(Color.FromArgb(0xF5, 0x26, 0x26, 0x24));
-        static readonly Brush HoverBrush = Frozen(Color.FromArgb(0x1C, 0xFF, 0xFF, 0xF0));
+        static readonly Brush PanelBrush = Frozen(Color.FromArgb(0xF5, 0x1F, 0x1F, 0x1F));
+        static readonly Brush UiText = Frozen(Color.FromRgb(0xF8, 0xE8, 0xCE));
+        static readonly Brush HoverBrush = Frozen(Color.FromRgb(0x2C, 0x34, 0x42));
         static readonly Brush OffBrush = Frozen(Color.FromRgb(0xFF, 0x45, 0x3A));
         static readonly Brush WarnBrush = Frozen(Color.FromRgb(0xFF, 0x9F, 0x0A));
         static readonly Brush MutedBrush = Frozen(Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF));
@@ -214,7 +215,7 @@ namespace AddPainter
             dot.BeginAnimation(OpacityProperty, pulse);
             time = new TextBlock
             {
-                Text = "00:00", Foreground = Brushes.White, FontSize = 14, FontWeight = FontWeights.SemiBold, MinWidth = 50,
+                Text = "00:00", Foreground = UiText, FontSize = 14, FontWeight = FontWeights.SemiBold, MinWidth = 50,
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0)
             };
             micBtn = Button("", "", delegate { ctl.SetMic(!settings.RecordMic); });
@@ -313,7 +314,7 @@ namespace AddPainter
         {
             var g = (TextBlock)b.Child;
             g.Text = on ? onGlyph : offGlyph;
-            g.Foreground = !on ? OffBrush : error != null ? WarnBrush : Brushes.White;
+            g.Foreground = !on ? OffBrush : error != null ? WarnBrush : UiText;
             b.ToolTip = on && error != null ? error : on ? onTip : offTip;
         }
 
@@ -328,7 +329,7 @@ namespace AddPainter
             {
                 b.Child = new TextBlock
                 {
-                    Text = glyph, FontFamily = new FontFamily(IconFont), FontSize = 16, Foreground = Brushes.White,
+                    Text = glyph, FontFamily = new FontFamily(IconFont), FontSize = 16, Foreground = UiText,
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
                 };
             }
