@@ -84,7 +84,7 @@ namespace AddPainter
                 Width = 90, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
                 Background = new SolidColorBrush(Color.FromArgb(0x40, 0, 0, 0)), Foreground = Brushes.White,
                 BorderBrush = new SolidColorBrush(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF)), CaretBrush = Brushes.White,
-                FontFamily = new FontFamily("Consolas"), FontSize = 14, Padding = new Thickness(4, 2, 4, 2)
+                FontFamily = AppFonts.Ui, FontWeight = FontWeights.Medium, FontSize = 13, Padding = new Thickness(4, 2, 4, 2)
             };
             hex.KeyDown += delegate(object s, KeyEventArgs e)
             {

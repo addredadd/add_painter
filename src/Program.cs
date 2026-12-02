@@ -11,6 +11,7 @@ namespace AddPainter
 {
     public static class Program
     {
+        public const string Version = "1.1.0";
         public const string ShowEventName = "Local\\add_painter_show";
 
         [STAThread]
@@ -21,6 +22,7 @@ namespace AddPainter
                 var testApp = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 testApp.Startup += delegate
                 {
+                    AppFonts.Apply(testApp);
                     var overlay = new OverlayWindow(Settings.Load());
                     overlay.RunSelfTest(args[1], delegate
                     {
@@ -48,13 +50,7 @@ namespace AddPainter
                 {
                     // Never let a single failed action kill the tray app.
                     e.Handled = true;
-                    try
-                    {
-                        System.IO.Directory.CreateDirectory(Settings.ConfigDir);
-                        System.IO.File.AppendAllText(System.IO.Path.Combine(Settings.ConfigDir, "error.log"),
-                            DateTime.Now + "  " + e.Exception + Environment.NewLine + Environment.NewLine);
-                    }
-                    catch { }
+                    LogError(e.Exception);
                 };
                 var controller = new AppController(app);
                 app.Startup += delegate { controller.Start(args); };
@@ -64,9 +60,20 @@ namespace AddPainter
             }
             return 0;
         }
+
+        public static void LogError(Exception ex)
+        {
+            try
+            {
+                System.IO.Directory.CreateDirectory(Settings.ConfigDir);
+                System.IO.File.AppendAllText(System.IO.Path.Combine(Settings.ConfigDir, "error.log"),
+                    DateTime.Now + "  " + ex + Environment.NewLine + Environment.NewLine);
+            }
+            catch { }
+        }
     }
 
-    sealed class AppController : IDisposable
+    sealed class AppController : IDisposable, ISettingsHost
     {
         const int HotkeyId = 0xAD01;
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -75,9 +82,12 @@ namespace AddPainter
         readonly Application app;
         Settings settings;
         OverlayWindow overlay;
+        SettingsWindow settingsWindow;
         HwndSource messageWindow;
         Forms.NotifyIcon tray;
+        Forms.ToolStripMenuItem drawItem;
         EventWaitHandle showEvent;
+        bool hotkeyRegistered;
         volatile bool disposed;
 
         public AppController(Application app)
@@ -87,25 +97,26 @@ namespace AddPainter
 
         public void Start(string[] args)
         {
+            AppFonts.Apply(app);
             settings = Settings.Load();
             overlay = new OverlayWindow(settings);
 
             var p = new HwndSourceParameters("add_painter_messages") { ParentWindow = new IntPtr(-3), WindowStyle = 0 };
             messageWindow = new HwndSource(p);
             messageWindow.AddHook(WndProc);
-            bool hotkeyOk = NativeMethods.RegisterHotKey(messageWindow.Handle, HotkeyId,
-                settings.HotkeyModifiers | NativeMethods.MOD_NOREPEAT, settings.HotkeyVk);
+            bool hotkeyOk = RegisterHotkey(settings.HotkeyModifiers, settings.HotkeyVk);
 
             CreateTray();
             if (!hotkeyOk)
             {
                 tray.ShowBalloonTip(6000, "add_painter",
-                    "Не удалось занять хоткей " + settings.HotkeyText + " — он уже используется другой программой. " +
-                    "Поменяйте его в настройках (меню в трее).", Forms.ToolTipIcon.Warning);
+                    "Сочетание " + settings.HotkeyText + " уже занято другой программой. " +
+                    "Нажмите на значок в трее и выберите другое.", Forms.ToolTipIcon.Warning);
             }
             else if (Array.IndexOf(args, "--autostart") < 0)
             {
-                tray.ShowBalloonTip(3000, "add_painter", settings.HotkeyText + " — рисовать поверх экрана", Forms.ToolTipIcon.Info);
+                tray.ShowBalloonTip(3000, "add_painter",
+                    settings.HotkeyText + " — рисовать поверх экрана. Значок в трее — настройки.", Forms.ToolTipIcon.Info);
             }
 
             showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Program.ShowEventName);
@@ -131,46 +142,137 @@ namespace AddPainter
             return IntPtr.Zero;
         }
 
+        bool RegisterHotkey(uint mods, uint vk)
+        {
+            UnregisterHotkey();
+            hotkeyRegistered = NativeMethods.RegisterHotKey(messageWindow.Handle, HotkeyId, mods | NativeMethods.MOD_NOREPEAT, vk);
+            return hotkeyRegistered;
+        }
+
+        void UnregisterHotkey()
+        {
+            if (!hotkeyRegistered) return;
+            NativeMethods.UnregisterHotKey(messageWindow.Handle, HotkeyId);
+            hotkeyRegistered = false;
+        }
+
+        // ------------------------------------------------------------------ ISettingsHost
+
+        public string ChangeHotkey(string text)
+        {
+            uint mods, vk;
+            if (!Settings.TryParseHotkey(text, out mods, out vk)) return "Не получилось разобрать сочетание " + text;
+            if (!RegisterHotkey(mods, vk))
+            {
+                RegisterHotkey(settings.HotkeyModifiers, settings.HotkeyVk);
+                return text + " уже занято Windows или другой программой. Попробуйте другое сочетание.";
+            }
+            settings.HotkeyText = text;
+            settings.HotkeyModifiers = mods;
+            settings.HotkeyVk = vk;
+            try { settings.Save(); }
+            catch (Exception ex) { return "Хоткей работает, но не сохранился в настройках: " + ex.Message; }
+            UpdateTrayText();
+            return null;
+        }
+
+        public void SuspendHotkey()
+        {
+            UnregisterHotkey();
+        }
+
+        public void ResumeHotkey()
+        {
+            if (!hotkeyRegistered) RegisterHotkey(settings.HotkeyModifiers, settings.HotkeyVk);
+        }
+
+        public bool Autostart
+        {
+            get
+            {
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(RunKey))
+                    return key != null && key.GetValue(RunValue) != null;
+            }
+            set
+            {
+                using (RegistryKey key = Registry.CurrentUser.CreateSubKey(RunKey))
+                {
+                    if (value) key.SetValue(RunValue, "\"" + ExePath + "\" --autostart");
+                    else key.DeleteValue(RunValue, false);
+                }
+            }
+        }
+
+        public void StartDrawing()
+        {
+            overlay.EnterDrawMode();
+        }
+
+        public void OpenScreenshots()
+        {
+            System.IO.Directory.CreateDirectory(settings.SaveFolder);
+            Process.Start("explorer.exe", "\"" + settings.SaveFolder + "\"");
+        }
+
+        public void Exit()
+        {
+            overlay.AllowClose = true;
+            app.Shutdown();
+        }
+
+        void ShowSettings()
+        {
+            if (settingsWindow == null)
+            {
+                settingsWindow = new SettingsWindow(settings, this);
+                try
+                {
+                    settingsWindow.Icon = Imaging.CreateBitmapSourceFromHIcon(tray.Icon.Handle, Int32Rect.Empty,
+                        System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+                }
+                catch { }
+            }
+            settingsWindow.ShowAndFocus();
+        }
+
+        // ------------------------------------------------------------------ tray
+
         void CreateTray()
         {
-            var menu = new Forms.ContextMenuStrip();
-            menu.Items.Add("Рисовать  (" + settings.HotkeyText + ")", null, delegate { overlay.EnterDrawMode(); });
-            menu.Items.Add("Открыть папку снимков", null, delegate
+            var menu = new Forms.ContextMenuStrip
             {
-                System.IO.Directory.CreateDirectory(settings.SaveFolder);
-                Process.Start("explorer.exe", "\"" + settings.SaveFolder + "\"");
-            });
-            menu.Items.Add(new Forms.ToolStripSeparator());
-            var autostart = new Forms.ToolStripMenuItem("Запускать вместе с Windows") { Checked = IsAutostartEnabled() };
-            autostart.Click += delegate
-            {
-                SetAutostart(!autostart.Checked);
-                autostart.Checked = IsAutostartEnabled();
+                Font = AppFonts.Gdi(9.5f, Drawing.FontStyle.Regular),
+                ShowImageMargin = false
             };
-            menu.Items.Add(autostart);
-            menu.Items.Add("Настройки (хоткей, папка)…", null, delegate
+            drawItem = new Forms.ToolStripMenuItem("", null, delegate { overlay.EnterDrawMode(); })
             {
-                settings.Save();
-                Process.Start("notepad.exe", "\"" + Settings.ConfigFile + "\"");
-            });
+                Font = AppFonts.Gdi(9.5f, Drawing.FontStyle.Bold)
+            };
+            menu.Items.Add(drawItem);
+            menu.Items.Add("Настройки", null, delegate { ShowSettings(); });
+            menu.Items.Add("Папка снимков", null, delegate { OpenScreenshots(); });
             menu.Items.Add(new Forms.ToolStripSeparator());
-            menu.Items.Add("Выход", null, delegate
-            {
-                overlay.AllowClose = true;
-                app.Shutdown();
-            });
+            menu.Items.Add("Выход", null, delegate { Exit(); });
 
             tray = new Forms.NotifyIcon
             {
                 Icon = MakeIcon(),
-                Text = "add_painter — " + settings.HotkeyText,
                 ContextMenuStrip = menu,
                 Visible = true
             };
+            UpdateTrayText();
             tray.MouseClick += delegate(object s, Forms.MouseEventArgs e)
             {
-                if (e.Button == Forms.MouseButtons.Left) overlay.EnterDrawMode();
+                if (e.Button == Forms.MouseButtons.Left) ShowSettings();
             };
+            tray.BalloonTipClicked += delegate { ShowSettings(); };
+        }
+
+        void UpdateTrayText()
+        {
+            string t = "add_painter — " + settings.HotkeyText;
+            tray.Text = t.Length > 63 ? t.Substring(0, 63) : t;
+            drawItem.Text = "Рисовать   " + settings.HotkeyText;
         }
 
         static Drawing.Icon MakeIcon()
@@ -199,28 +301,13 @@ namespace AddPainter
             get { return Process.GetCurrentProcess().MainModule.FileName; }
         }
 
-        static bool IsAutostartEnabled()
-        {
-            using (RegistryKey key = Registry.CurrentUser.OpenSubKey(RunKey))
-                return key != null && key.GetValue(RunValue) != null;
-        }
-
-        static void SetAutostart(bool enable)
-        {
-            using (RegistryKey key = Registry.CurrentUser.CreateSubKey(RunKey))
-            {
-                if (enable) key.SetValue(RunValue, "\"" + ExePath + "\" --autostart");
-                else key.DeleteValue(RunValue, false);
-            }
-        }
-
         public void Dispose()
         {
             disposed = true;
             if (showEvent != null) showEvent.Set();
             if (messageWindow != null)
             {
-                NativeMethods.UnregisterHotKey(messageWindow.Handle, HotkeyId);
+                UnregisterHotkey();
                 messageWindow.Dispose();
             }
             if (tray != null)

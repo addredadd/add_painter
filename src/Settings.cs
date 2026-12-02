@@ -79,6 +79,20 @@ namespace AddPainter
             File.WriteAllText(ConfigFile, sb.ToString(), Encoding.UTF8);
         }
 
+        /// <summary>"Ctrl+Alt+D" style text from modifier flags and a WPF key; parseable by TryParseHotkey.</summary>
+        public static string FormatHotkey(uint mods, Key key)
+        {
+            var sb = new StringBuilder();
+            if ((mods & NativeMethods.MOD_CONTROL) != 0) sb.Append("Ctrl+");
+            if ((mods & NativeMethods.MOD_ALT) != 0) sb.Append("Alt+");
+            if ((mods & NativeMethods.MOD_SHIFT) != 0) sb.Append("Shift+");
+            if ((mods & NativeMethods.MOD_WIN) != 0) sb.Append("Win+");
+            string name = key.ToString();
+            if (key >= Key.D0 && key <= Key.D9) name = ((int)(key - Key.D0)).ToString();
+            sb.Append(name);
+            return sb.ToString();
+        }
+
         public static bool TryParseHotkey(string text, out uint mods, out uint vk)
         {
             mods = 0;

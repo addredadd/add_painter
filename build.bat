@@ -18,6 +18,10 @@ if not exist bin mkdir bin
   /r:"%FW%\WPF\WindowsBase.dll" ^
   /r:System.Xaml.dll /r:System.dll /r:System.Core.dll ^
   /r:System.Drawing.dll /r:System.Windows.Forms.dll ^
+  /resource:fonts\Montserrat-Regular.ttf,AddPainter.Montserrat-Regular.ttf ^
+  /resource:fonts\Montserrat-Medium.ttf,AddPainter.Montserrat-Medium.ttf ^
+  /resource:fonts\Montserrat-SemiBold.ttf,AddPainter.Montserrat-SemiBold.ttf ^
+  /resource:fonts\Montserrat-Bold.ttf,AddPainter.Montserrat-Bold.ttf ^
   src\*.cs
 if errorlevel 1 (
   echo BUILD FAILED

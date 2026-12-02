@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -15,7 +15,7 @@ using Forms = System.Windows.Forms;
 
 namespace AddPainter
 {
-    public enum Tool { Pen, Marker, Neon, Arrow, Line, Rect, Ellipse, Text, Eraser }
+    public enum Tool { Pen, Marker, Neon, Arrow, Blur, Line, Rect, Ellipse, Text, Eraser }
 
     sealed class UndoStep
     {
@@ -102,6 +102,7 @@ namespace AddPainter
             color = Palette[2];
 
             Title = "add_painter";
+            FontFamily = AppFonts.Ui;
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             ResizeMode = ResizeMode.NoResize;
@@ -246,6 +247,7 @@ namespace AddPainter
             AddToolButton(row1, Tool.Marker, Glyph(""), "Маркер (M)");
             AddToolButton(row1, Tool.Neon, NeonIcon(), "Неон (N)");
             AddToolButton(row1, Tool.Arrow, PathIcon("M4,16 C6,14 8,11 10,9 C12,7 14,5.5 16,4 M10.5,4 L16,4 L16,9.5"), "Стрелка (A). Shift — прямая");
+            AddToolButton(row1, Tool.Blur, BlurIcon(), "Размытие (B) — скрыть текст, лица, пароли");
             AddToolButton(row1, Tool.Line, PathIcon("M4,16 L16,4"), "Линия (L). Shift — шаг 45°");
             AddToolButton(row1, Tool.Rect, PathIcon("M3.5,5.5 L16.5,5.5 L16.5,14.5 L3.5,14.5 Z"), "Прямоугольник (R). Shift — квадрат");
             AddToolButton(row1, Tool.Ellipse, PathIcon("M2.5,10 A7.5,6 0 1 0 17.5,10 A7.5,6 0 1 0 2.5,10 Z"), "Эллипс (O). Shift — круг");
@@ -526,6 +528,7 @@ namespace AddPainter
             switch (tool)
             {
                 case Tool.Marker: return size * 2.5;
+                case Tool.Blur: return BlurThickness();
                 case Tool.Eraser: return size * 2 + 14;
                 default: return size;
             }
@@ -700,6 +703,14 @@ namespace AddPainter
                     current = group;
                     break;
                 }
+                case Tool.Blur:
+                {
+                    var b = StrokePath(geo, BlurBrush(), BlurThickness());
+                    // Soft edge + smooths the upscaled low-res snapshot.
+                    b.Effect = new BlurEffect { Radius = Math.Max(6, BlurThickness() * 0.15), KernelType = KernelType.Gaussian };
+                    current = b;
+                    break;
+                }
                 case Tool.Arrow:
                 {
                     var group = new Canvas();
@@ -857,7 +868,7 @@ namespace AddPainter
                 Padding = new Thickness(2),
                 FontSize = fs,
                 FontWeight = FontWeights.SemiBold,
-                FontFamily = new FontFamily("Segoe UI"),
+                FontFamily = AppFonts.Ui,
                 AcceptsReturn = true,
                 MinWidth = 60
             };
@@ -895,8 +906,7 @@ namespace AddPainter
                 Foreground = box.Foreground,
                 FontSize = box.FontSize,
                 FontWeight = box.FontWeight,
-                FontFamily = box.FontFamily,
-                Effect = new DropShadowEffect { ShadowDepth = 0, BlurRadius = 5, Opacity = 0.9 }
+                FontFamily = box.FontFamily
             };
             // TextBox content offset: border 1 + padding 2 + internal margin 2
             Canvas.SetLeft(block, x + 5);
@@ -983,6 +993,7 @@ namespace AddPainter
                     case Key.M: SelectTool(Tool.Marker); break;
                     case Key.N: SelectTool(Tool.Neon); break;
                     case Key.A: SelectTool(Tool.Arrow); break;
+                    case Key.B: SelectTool(Tool.Blur); break;
                     case Key.L: SelectTool(Tool.Line); break;
                     case Key.R: SelectTool(Tool.Rect); break;
                     case Key.O: SelectTool(Tool.Ellipse); break;
@@ -1073,6 +1084,12 @@ namespace AddPainter
 
         static Drawing.Bitmap CaptureScreen(Drawing.Rectangle r)
         {
+            return CaptureScreen(r, true);
+        }
+
+        /// <param name="withOverlay">CAPTUREBLT includes layered windows (this overlay); without it only the windows below are captured.</param>
+        static Drawing.Bitmap CaptureScreen(Drawing.Rectangle r, bool withOverlay)
+        {
             var bmp = new Drawing.Bitmap(r.Width, r.Height, Drawing.Imaging.PixelFormat.Format24bppRgb);
             using (Drawing.Graphics g = Drawing.Graphics.FromImage(bmp))
             {
@@ -1083,7 +1100,7 @@ namespace AddPainter
                 try
                 {
                     NativeMethods.BitBlt(dst, 0, 0, r.Width, r.Height, src, r.Left, r.Top,
-                        NativeMethods.SRCCOPY | NativeMethods.CAPTUREBLT);
+                        NativeMethods.SRCCOPY | (withOverlay ? NativeMethods.CAPTUREBLT : 0));
                 }
                 finally
                 {
@@ -1105,6 +1122,69 @@ namespace AddPainter
                     "add_painter_" + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") + "_" + (n++) + ".png");
             bmp.Save(file, Drawing.Imaging.ImageFormat.Png);
             return file;
+        }
+
+        // ------------------------------------------------------------------ blur brush
+
+        double BlurThickness()
+        {
+            return size * 3 + 8;
+        }
+
+        /// <summary>
+        /// The blur brush paints with a blurred snapshot of what is under the overlay right now
+        /// (the overlay itself is left out of the snapshot). The snapshot is taken when the stroke starts,
+        /// so it hides what was there at that moment.
+        /// </summary>
+        Brush BlurBrush()
+        {
+            Drawing.Rectangle vs = Forms.SystemInformation.VirtualScreen;
+            const int factor = 14;
+            int w = Math.Max(1, vs.Width / factor), h = Math.Max(1, vs.Height / factor);
+            System.Windows.Media.Imaging.BitmapSource src;
+            using (Drawing.Bitmap full = CaptureScreen(vs, false))
+            using (var small = new Drawing.Bitmap(w, h, Drawing.Imaging.PixelFormat.Format32bppRgb))
+            {
+                using (Drawing.Graphics g = Drawing.Graphics.FromImage(small))
+                {
+                    g.InterpolationMode = Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;
+                    g.PixelOffsetMode = Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+                    g.DrawImage(full, new Drawing.Rectangle(0, 0, w, h));
+                }
+                var data = small.LockBits(new Drawing.Rectangle(0, 0, w, h), Drawing.Imaging.ImageLockMode.ReadOnly,
+                    Drawing.Imaging.PixelFormat.Format32bppRgb);
+                try
+                {
+                    src = System.Windows.Media.Imaging.BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null,
+                        data.Scan0, data.Stride * h, data.Stride);
+                }
+                finally
+                {
+                    small.UnlockBits(data);
+                }
+            }
+            src.Freeze();
+            var brush = new ImageBrush(src)
+            {
+                ViewportUnits = BrushMappingMode.Absolute,
+                Viewport = new Rect(0, 0, ActualWidth, ActualHeight),
+                Stretch = Stretch.Fill
+            };
+            RenderOptions.SetBitmapScalingMode(brush, BitmapScalingMode.Linear);
+            brush.Freeze();
+            return brush;
+        }
+
+        static UIElement BlurIcon()
+        {
+            var g = new Grid { Width = 20, Height = 20, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var fill = new RadialGradientBrush();
+            fill.GradientStops.Add(new GradientStop(Colors.White, 0));
+            fill.GradientStops.Add(new GradientStop(Color.FromArgb(0xC0, 0xFF, 0xFF, 0xFF), 0.45));
+            fill.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 1));
+            g.Children.Add(new Ellipse { Width = 19, Height = 19, Fill = fill });
+            g.Children.Add(new Ellipse { Width = 17, Height = 17, Stroke = Brushes.White, StrokeThickness = 1.3, StrokeDashArray = new DoubleCollection { 1.2, 1.6 } });
+            return g;
         }
 
         // ------------------------------------------------------------------ toast
@@ -1163,10 +1243,11 @@ namespace AddPainter
         /// <summary>Draws one stroke with every tool, saves a screenshot to <paramref name="file"/> and calls done.</summary>
         public void RunSelfTest(string file, Action done)
         {
+            ignoreShift = true;
             EnterDrawMode();
             Rect area = ScreenRectToLocal(Forms.Screen.PrimaryScreen.Bounds);
             double x0 = area.Left + area.Width / 2 - 320, y0 = area.Top + area.Height / 2 - 220;
-            Tool[] tools = { Tool.Pen, Tool.Marker, Tool.Neon, Tool.Arrow, Tool.Line, Tool.Rect, Tool.Ellipse };
+            Tool[] tools = { Tool.Pen, Tool.Marker, Tool.Neon, Tool.Arrow, Tool.Line, Tool.Rect, Tool.Ellipse, Tool.Blur };
             for (int i = 0; i < tools.Length; i++)
             {
                 SelectTool(tools[i]);
@@ -1216,10 +1297,70 @@ namespace AddPainter
                 var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
                 enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(crop));
                 using (var fs = System.IO.File.Create(file + "_toolbar.png")) enc.Save(fs);
+                picker.Visibility = Visibility.Collapsed;
+
+                // What the blur brush sees: the screen without the overlay.
+                using (Drawing.Bitmap under = CaptureScreen(Forms.Screen.PrimaryScreen.Bounds, false))
+                    under.Save(file + "_under.png", Drawing.Imaging.ImageFormat.Png);
+
+                // Demo picture for the README: strokes + toolbar over a plain gradient (no real screen content).
+                foreach (UIElement el in ink.Children) if (el is Path && ((Path)el).Stroke is ImageBrush) el.Visibility = Visibility.Hidden;
+                toast.Visibility = Visibility.Collapsed;
+                cursorRing.Visibility = Visibility.Collapsed;
+                double tl = GetLeft(toolbar), tt = GetTop(toolbar);
+                Canvas.SetLeft(toolbar, x0 - 40);
+                Canvas.SetTop(toolbar, y0 + tools.Length * 60 + 90);
+                UpdateLayout();
+                var demoArea = new Rect(x0 - 70, y0 - 50, Math.Max(560, toolbar.ActualWidth + 60), tools.Length * 60 + 90 + toolbar.ActualHeight + 80);
+                var bg = new DrawingVisual();
+                using (DrawingContext dc = bg.RenderOpen())
+                {
+                    var grad = new LinearGradientBrush(Color.FromRgb(0x2B, 0x32, 0x4A), Color.FromRgb(0x4A, 0x2E, 0x52), 30);
+                    dc.DrawRectangle(grad, null, new Rect(0, 0, ActualWidth, ActualHeight));
+                }
+                var demo = new System.Windows.Media.Imaging.RenderTargetBitmap(
+                    (int)(ActualWidth * k), (int)(ActualHeight * k), 96 * k, 96 * k, PixelFormats.Pbgra32);
+                demo.Render(bg);
+                demo.Render(ink);
+                demo.Render(ui);
+                SavePng(new System.Windows.Media.Imaging.CroppedBitmap(demo, new Int32Rect(
+                    (int)(demoArea.X * k), (int)(demoArea.Y * k), (int)(demoArea.Width * k), (int)(demoArea.Height * k))), file + "_demo.png");
+                Canvas.SetLeft(toolbar, tl);
+                Canvas.SetTop(toolbar, tt);
+
+                // Settings window
+                var sw = new SettingsWindow(new Settings { SaveFolder = @"C:\Users\you\Pictures\add_painter" }, new NullHost());
+                sw.Refresh();
+                FrameworkElement p = sw.Panel;
+                p.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                p.Arrange(new Rect(p.DesiredSize));
+                p.UpdateLayout();
+                var srtb = new System.Windows.Media.Imaging.RenderTargetBitmap(
+                    (int)(p.ActualWidth + 36) * 2, (int)(p.ActualHeight + 36) * 2, 192, 192, PixelFormats.Pbgra32);
+                srtb.Render(p);
+                SavePng(srtb, file + "_settings.png");
                 CloseOverlay();
                 done();
             };
             wait.Start();
+        }
+
+        sealed class NullHost : ISettingsHost
+        {
+            public string ChangeHotkey(string text) { return null; }
+            public void SuspendHotkey() { }
+            public void ResumeHotkey() { }
+            public bool Autostart { get { return true; } set { } }
+            public void StartDrawing() { }
+            public void OpenScreenshots() { }
+            public void Exit() { }
+        }
+
+        static void SavePng(System.Windows.Media.Imaging.BitmapSource bmp, string path)
+        {
+            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+            using (var fs = System.IO.File.Create(path)) enc.Save(fs);
         }
 
         // ------------------------------------------------------------------ helpers
@@ -1269,9 +1410,11 @@ namespace AddPainter
             return new Vector(v.X * c - v.Y * s, v.X * s + v.Y * c);
         }
 
+        static bool ignoreShift; // self-test: a Shift held elsewhere must not change the shapes
+
         static bool ShiftDown()
         {
-            return (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+            return !ignoreShift && (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
         }
 
         static double GetLeft(UIElement el)
